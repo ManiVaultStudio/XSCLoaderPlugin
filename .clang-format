@@ -1,0 +1,8 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Attach
+AccessModifierOffset: -4
+PointerAlignment: Left
+DerivePointerAlignment: false
+ReferenceAlignment: Pointer

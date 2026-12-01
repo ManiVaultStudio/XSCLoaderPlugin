@@ -8,7 +8,6 @@ PROJECT("XSCLoaderPlugin")
 # -----------------------------------------------------------------------------
 # CMake Options
 # -----------------------------------------------------------------------------
-set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOMOC ON)
 
@@ -30,8 +29,7 @@ if(NOT DEFINED MV_CSCTMD_INSTALL_DIR)
     set(MV_CSCTMD_INSTALL_DIR ${ManiVault_INSTALL_DIR} CACHE PATH "Directory where tree meta data is installed")
 endif()
 
-#find_package(OpenSSL REQUIRED)
-find_package(Qt6 COMPONENTS Widgets WebEngineWidgets Concurrent REQUIRED)
+find_package(Qt6 COMPONENTS Widgets WebEngineWidgets REQUIRED)
 
 find_package(ManiVault COMPONENTS Core PointData ClusterData CONFIG QUIET)
 
@@ -49,18 +47,13 @@ set(XSCLOADER_SOURCES
     src/InputDialogJSON.cpp
 )
 
-set(PLUGIN_MOC_HEADERS
-	src/XSCLoaderPlugin.h
-)
-
-source_group( Plugin FILES ${XSCLOADER_SOURCES})
-source_group( LibUtils FILES ${XSCLOADER_LibUtils})
+source_group(Plugin FILES ${XSCLOADER_SOURCES})
 
 # -----------------------------------------------------------------------------
 # CMake Target
 # -----------------------------------------------------------------------------
 # Create dynamic library for the plugin
-add_library(${PROJECT_NAME} SHARED ${XSCLOADER_SOURCES} ${XSCLOADER_LibUtils})
+add_library(${PROJECT_NAME} SHARED ${XSCLOADER_SOURCES})
 
 if(NOT TARGET QtTooltipKit::Tooltips)
     if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../qt-tooltip-kit/CMakeLists.txt")
@@ -84,7 +77,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE QtTooltipKit::Tooltips)
 target_include_directories(${PROJECT_NAME} PRIVATE "${ManiVault_INCLUDE_DIR}")
 target_include_directories(${PROJECT_NAME} PRIVATE "${MV_CSCTD_INSTALL_DIR}/$<CONFIGURATION>/include/")
 target_include_directories(${PROJECT_NAME} PRIVATE "${MV_CSCTMD_INSTALL_DIR}/$<CONFIGURATION>/include/")
-#target_include_directories(${PROJECT_NAME} PRIVATE "${PROJECT_SOURCE_DIR}/3rdparty/curl/include/")
 
 
 # -----------------------------------------------------------------------------
@@ -100,7 +92,6 @@ target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
 # Link to Qt libraries
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets)
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::WebEngineWidgets)
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Concurrent )
 
 
 # Allow override of plugin library paths from the build system

@@ -1,131 +1,50 @@
 #pragma once
 
 #include <LoaderPlugin.h>
-#include "InputDialogCSV.h"
-#include "InputDialogJSON.h"
-#include "InputDialogCSCBIN.h"
+
 #include <QJsonObject>
-#include <QJsonDocument>
-#include <QJsonArray>
-#include "XSCTreeData/XSCTreeData.h"
-#include "XSCTreeMetaData/XSCTreeMetaData.h"
+#include <QString>
+#include <QStringList>
 
-#include <QRandomGenerator>
-#include <QtMath>
-#include <fstream>
-#include <iostream>
-#include <set>
-using namespace mv::plugin;
-struct DataMain
-{
-    int rows;
-    int columns;
-    std::vector<float> values;
-    std::vector<std::string> dimensionNames;
-    std::string  mainDatasetName;
-};
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
-struct SingleClusterContainer
-{
-    std::string clusterName;
-    std::string clusterColor;
-    std::vector<int> clusterIndices;
-};
-
-struct DataClusterForADataset
-{
-    std::vector<SingleClusterContainer> clusterValues;
-    std::string                         derivedclusterdatasetName;
-};
-
-struct DataPointsDerived
-{
-    int rows;
-    int columns;
-    std::vector<float> values;
-    std::vector<std::string> dimensionNames;
-    std::string derivedpointdatasetName;
-};
-
-struct BinSet
-{
-    DataMain dataMain;
-    std::vector<DataClusterForADataset> dataClustersDerived;
-    std::vector<DataPointsDerived> dataPointsDerived;
-};
-
-// =============================================================================
-// Loader
-// =============================================================================
-struct ClusterInput {
-    std::string value1;
-    std::string value2;
-    std::string cluster;
-};
-class XSCLoaderPlugin : public LoaderPlugin
-{
+/** Imports CSV point/cluster data and reference-tree JSON data into ManiVault. */
+class XSCLoaderPlugin : public mv::plugin::LoaderPlugin {
     Q_OBJECT
+
 public:
-    XSCLoaderPlugin(const PluginFactory* factory);
-    ~XSCLoaderPlugin(void) override;
-    
+    explicit XSCLoaderPlugin(const mv::plugin::PluginFactory* factory);
+
     void init() override;
-
-    void loadData() Q_DECL_OVERRIDE;
-
-    void saveBinSet(const BinSet& binSet, const std::string& filename);
-    std::pair<BinSet, QString> readBinSet(const std::string& filename);
-
+    void loadData() override;
 
 public slots:
-    void dialogClosedCSV(QString dataSetName, QString TypeName, QString leafColumn);
-    void dialogClosedJSON(QString dataSetName, QString TypeName);
-    void dialogClosedCSCBIN(QString dataSetName, QString TypeName);
-    std::pair<std::vector<int>, std::vector<int>> getColumnIndexes();
-    std::tuple<std::vector<int>, std::vector<int>, std::vector<int>> getValueIndexes();
-    std::vector<QString> extractStringColumnValues(int columnIndex);
-    std::vector<float> extractNumericColumnValues(int columnIndex);
+    void dialogClosedCSV(QString dataSetName, QString typeName, QString leafColumn);
+    void dialogClosedJSON(QString dataSetName, QString typeName);
 
 private:
-    QString _dataSetName;
-    std::vector<QStringList> _loadedData;
-    std::string checkTypeValue = "None";
-    std::map<int, std::vector<float>> _numericColumnValues;
-    std::map<int, std::vector<std::string>> _stringColumnStrings;
-    std::map<int, std::string> _columnHeaderNameValues;
+    std::vector<QString> extractStringColumnValues(int columnIndex) const;
+    std::vector<float> extractNumericColumnValues(int columnIndex) const;
+    std::pair<std::vector<int>, std::vector<int>> getColumnIndexes() const;
+    std::tuple<std::vector<int>, std::vector<int>, std::vector<int>> getValueIndexes() const;
 
-    std::vector<QString> _speciesNames;
-    std::vector<ClusterInput> _speciesOrder;
-    QString pointValuesDatasetName;
-    int pointValuesDatasetDatasetNumPoints;
-    int pointValuesDatasetDatasetNumDimensions;
-    std::vector<QString>  pointValuesDatasetDatasetDimensionNames;
-    std::vector<QString>  clusterValuesDatasetDatasetClusterNames;
-    std::vector<float> pointValuesDatasetDatasetDataValues;
-    QString clusterValuesDatasetName;
-    QString identifierDatasetName;
-    std::vector<float> identifierDatasetCell;
-    std::vector<QString> identifierDatasetCellDimensionNames;
-    QJsonObject _treeData;  
-    BinSet    _binSetRead;
+    std::vector<QStringList> _loadedData;
+    std::string _checkTypeValue = "None";
+    QJsonObject _treeData;
 };
 
-
-// =============================================================================
-// Factory
-// =============================================================================
-
-class XSCLoaderPluginFactory : public LoaderPluginFactory
-{
+/** Factory registered by ManiVault to create the loader plugin. */
+class XSCLoaderPluginFactory : public mv::plugin::LoaderPluginFactory {
     Q_INTERFACES(mv::plugin::LoaderPluginFactory mv::plugin::PluginFactory)
     Q_OBJECT
-    Q_PLUGIN_METADATA(IID   "nl.tudelft.XSCLoaderPlugin"
-                      FILE  "XSCLoaderPlugin.json")
-    
-public:
-    XSCLoaderPluginFactory(void);
-    ~XSCLoaderPluginFactory(void) override {}
-    XSCLoaderPlugin* produce() override;
+    Q_PLUGIN_METADATA(IID "nl.tudelft.XSCLoaderPlugin" FILE "XSCLoaderPlugin.json")
 
+public:
+    XSCLoaderPluginFactory();
+
+    XSCLoaderPlugin* produce() override;
     mv::DataTypes supportedDataTypes() const override;
 };

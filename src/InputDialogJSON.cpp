@@ -1,31 +1,34 @@
-#include <QStyle>
-#include "QtTooltipKit.h"
 #include "InputDialogJSON.h"
-#include "PointData/PointData.h"
 
-InputDialogJSON::InputDialogJSON(QWidget* parent, std::string& filePath,QString checkTypeValue) :
-    QDialog(parent)
-{
+#include "QtTooltipKit.h"
+
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSizePolicy>
+#include <QStyle>
+#include <QVBoxLayout>
+
+InputDialogJSON::InputDialogJSON(QWidget* parent, std::string& filePath, QString checkTypeValue) : QDialog(parent) {
     setWindowTitle(tr("Import reference tree"));
-    std::string fullfileName = filePath.substr(filePath.find_last_of("/\\") + 1);
-    _dataNameValue = new QLineEdit();
-    _dataNameValue->setText(QString::fromStdString(fullfileName.substr(0, (fullfileName.find_last_of(".")))));
 
-    messageValue = new QLabel();  // Use QLabel instead of QLineEdit
+    const std::string fileName = filePath.substr(filePath.find_last_of("/\\") + 1);
+    _dataNameValue = new QLineEdit;
+    _dataNameValue->setText(QString::fromStdString(fileName.substr(0, fileName.find_last_of('.'))));
+
+    messageValue = new QLabel;
     messageValue->setWordWrap(true);
-    messageValue->setAlignment(Qt::AlignTop | Qt::AlignCenter); // Adjust alignment as needed
+    messageValue->setAlignment(Qt::AlignTop | Qt::AlignCenter);
     messageValue->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
-
-    if (checkTypeValue == "Processed")
-    {
+    if (checkTypeValue == "Processed") {
         messageValue->setText("Choose a name for the imported tree.");
+    } else {
+        messageValue->setText("Data cannot be loaded! " + checkTypeValue +
+                              " Please check the data format and try again.");
+        messageValue->setStyleSheet("QLabel { color: red; font-size: 12pt; }");
     }
-    else
-    {
-        messageValue->setText("Data cannot be loaded! "+ checkTypeValue +" Please check the data format and try again.");
-        messageValue->setStyleSheet("QLabel { color : red;  font-size: 12pt; }");  // Adjust styles as needed
-    }
+
     addButton = new QPushButton(tr("Import"));
     addButton->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
     qttooltipkit::set(*addButton, tr("Import dataset"), tr("Load the selected file using the options in this dialog."));
@@ -37,24 +40,19 @@ InputDialogJSON::InputDialogJSON(QWidget* parent, std::string& filePath,QString 
     okButton->setDefault(true);
 
     connect(okButton, &QPushButton::pressed, this, &InputDialogJSON::okDialogAction);
-
     connect(addButton, &QPushButton::pressed, this, &InputDialogJSON::closeDialogAction);
     connect(this, &InputDialogJSON::closeDialogJSON, this, &QDialog::accept);
 
-    QVBoxLayout *layout = new QVBoxLayout();
-
+    auto* layout = new QVBoxLayout;
     layout->addWidget(messageValue);
-    if(checkTypeValue == "Processed")
-    {
-        auto labelDataNameValue = std::make_unique<QLabel>(tr("&File name: "));
-        labelDataNameValue->setBuddy(_dataNameValue);
-        layout->addWidget(labelDataNameValue.release());
-        layout->addWidget(_dataNameValue);
 
+    if (checkTypeValue == "Processed") {
+        auto* nameLabel = new QLabel(tr("&File name: "));
+        nameLabel->setBuddy(_dataNameValue);
+        layout->addWidget(nameLabel);
+        layout->addWidget(_dataNameValue);
         layout->addWidget(addButton);
-    }
-    else
-    {
+    } else {
         layout->addWidget(okButton);
     }
 
@@ -62,14 +60,6 @@ InputDialogJSON::InputDialogJSON(QWidget* parent, std::string& filePath,QString 
     adjustSize();
 }
 
-void InputDialogJSON::closeDialogAction()
-{
+void InputDialogJSON::closeDialogAction() { emit closeDialogJSON(_dataNameValue->text(), "Done"); }
 
-    emit closeDialogJSON(_dataNameValue->text(),"Done");
-}
-
-
-void InputDialogJSON::okDialogAction()
-{
-    accept();
-}
+void InputDialogJSON::okDialogAction() { accept(); }

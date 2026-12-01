@@ -1,36 +1,31 @@
 #pragma once
 
 #include <QDialog>
-#include <QLineEdit>
-#include <QCheckBox>
-#include <QComboBox>
-#include <QSpinBox>
-#include <QLabel>
-#include <QPushButton>
-#include <QHBoxLayout>
-#include <QRadioButton>
-#include <QGroupBox>
-// =============================================================================
-// Loading input box
-// =============================================================================
+#include <QString>
 
-class InputDialogJSON : public QDialog
-{
+#include <string>
+
+class QLabel;
+class QLineEdit;
+class QPushButton;
+
+/** Collects the dataset name for a validated reference tree. */
+class InputDialogJSON : public QDialog {
     Q_OBJECT
+
 public:
     InputDialogJSON(QWidget* parent, std::string& filePath, QString checkTypeValue);
 
 signals:
-    void closeDialogJSON(QString dataSetName,QString typeofData);
+    void closeDialogJSON(QString dataSetName, QString typeOfData);
 
 public slots:
     void closeDialogAction();
     void okDialogAction();
 
 private:
-    QLineEdit* _dataNameValue;
-    QLabel* messageValue;
-    QPushButton* addButton;
-
-    QPushButton* okButton;
+    QLineEdit* _dataNameValue = nullptr;
+    QLabel* messageValue = nullptr;
+    QPushButton* addButton = nullptr;
+    QPushButton* okButton = nullptr;
 };

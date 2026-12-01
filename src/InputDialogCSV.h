@@ -1,38 +1,36 @@
 #pragma once
 
 #include <QDialog>
-#include <QLineEdit>
-#include <QCheckBox>
-#include <QComboBox>
-#include <QSpinBox>
-#include <QLabel>
-#include <QPushButton>
-#include <QHBoxLayout>
-#include <QRadioButton>
-#include <QGroupBox>
-// =============================================================================
-// Loading input box
-// =============================================================================
+#include <QStringList>
 
-class InputDialogCSV : public QDialog
-{
+#include <string>
+
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QRadioButton;
+
+/** Collects the import mode, dataset name, and optional species column. */
+class InputDialogCSV : public QDialog {
     Q_OBJECT
+
 public:
     InputDialogCSV(QWidget* parent, std::string& filePath, std::string checkTypeValue, QStringList headers);
 
 signals:
-    void closeDialogCSV(QString dataSetName,QString typeofData,QString leafColumn);
+    void closeDialogCSV(QString dataSetName, QString typeOfData, QString leafColumn);
 
 public slots:
     void closeDialogAction();
     void okDialogAction();
 
 private:
-    QLineEdit* _dataNameValue;
-    QLabel* messageValue;
-    QPushButton* addButton;
-    QRadioButton* allDataType;
-    QRadioButton* metaDataType;
-    QPushButton* okButton;
-    QComboBox* _leafOptionValues;
+    QLineEdit* _dataNameValue = nullptr;
+    QLabel* messageValue = nullptr;
+    QPushButton* addButton = nullptr;
+    QRadioButton* allDataType = nullptr;
+    QRadioButton* metaDataType = nullptr;
+    QPushButton* okButton = nullptr;
+    QComboBox* _leafOptionValues = nullptr;
 };
