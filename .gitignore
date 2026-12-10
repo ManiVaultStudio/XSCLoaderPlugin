@@ -1,0 +1,10 @@
+/build/
+/cmake-build-*/
+.vs/
+CMakeFiles/
+CMakeCache.txt
+*.vcxproj.user
+*.suo
+*.user
+.DS_Store
+Thumbs.db
