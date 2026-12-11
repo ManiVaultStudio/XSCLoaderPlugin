@@ -38,14 +38,11 @@ XSCLoaderPlugin::XSCLoaderPlugin(const PluginFactory* factory):
     LoaderPlugin(factory),
     _dataSetName("")
 {
-    //_infoSettingsAction.setDefaultWidgetFlags(StringAction::TextEdit);
-    //_infoSettingsAction.setShowLabels(false);
-    //_infoSettingsAction.setDisabled(true);
 }
 
 XSCLoaderPlugin::~XSCLoaderPlugin(void)
 {
-    
+
 }
 
 /**
@@ -400,7 +397,6 @@ std::pair<BinSet, QString> XSCLoaderPlugin::readBinSet(const std::string& filena
 void XSCLoaderPlugin::loadData()
 {
 
-    //const auto fileName = AskForFileName(QObject::tr("JSON and CSV Files (*.json *.csv)"));
     QString fileName = QFileDialog::getOpenFileName(
         nullptr,
         "Open File",
@@ -472,7 +468,7 @@ void XSCLoaderPlugin::loadData()
             }
             if (_loadedData.size() < 2 || _loadedData.front().isEmpty())
                 throw DataLoadException(fileName, "CSV requires a header and at least one data row.");
-            //  Extract header row 
+            //  Extract header row
             QStringList headerRow = _loadedData[0];
             std::map<QString, int> headerCount;
             for (int i = 0; i < headerRow.size(); ++i) {
@@ -489,7 +485,6 @@ void XSCLoaderPlugin::loadData()
 
             // Update the header row in the loaded data
             _loadedData[0] = headerRow;
-            //headerRow.removeLast(); //without the last column name
             QStringList uniqueStringColumns;
             if (!_loadedData.empty())
             {
@@ -548,14 +543,7 @@ void XSCLoaderPlugin::loadData()
         else if (fileName.endsWith(".json")) {
             _treeData = QJsonObject{};
             qDebug() << "Loading JSON file: " << fileName;
-            /*
-             QString jsonInput = R"([
-       {"value1": "Human", "value2": "Chimpanzee", "cluster": "Cluster 1"},
-       {"value1": "Gorilla", "value2": "Cluster 1", "cluster": "Cluster 2"},
-       {"value1": "Rhesus", "value2": "Cluster 2", "cluster": "Cluster 3"},
-       {"value1": "Marmoset", "value2": "Cluster 3", "cluster": "Cluster 4"}
-       ])";
-                   */
+
             QString message = "";
             QFile file(fileName);
             if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
@@ -573,7 +561,6 @@ void XSCLoaderPlugin::loadData()
                     int id = 1;
                     _treeData = convertJsonArray(jsonObject, id);
 
-                    //std::cout << QJsonDocument(_treeData).toJson().toStdString() << std::endl;
 
                     message = "Processed";
                 }
@@ -587,7 +574,6 @@ void XSCLoaderPlugin::loadData()
 
             // Gather some knowledge about the data from the user
             auto fileNameString = fileName.toStdString();
-            //checkTypeValue = "None"; //"XSCTree" or "Trait" or "None"
             InputDialogJSON inputDialog(nullptr, fileNameString, message);
             inputDialog.setModal(true);
 
@@ -597,28 +583,12 @@ void XSCLoaderPlugin::loadData()
             int inputOk = inputDialog.exec();
         }
     }
-    /*
-    else if (fileName.endsWith(".cscbin"))
-        { 
-            
-    auto fileNameString = fileName.toStdString();
-    QString message;
-    std::tie(_binSetRead, message) = readBinSet(fileNameString);
-  
-    InputDialogCSCBIN inputDialog(nullptr, fileNameString, message);
-    inputDialog.setModal(true);
 
-    connect(&inputDialog, &InputDialogCSCBIN::closeDialogCSCBIN, this, &XSCLoaderPlugin::dialogClosedCSCBIN);
-
-    int inputOk = inputDialog.exec();
-        }
-        */
 }
 
 // Function to generate a distance matrix
 std::vector<std::vector<float>> generateDistanceMatrix(const std::vector<ClusterInput>& clusterOrder, std::vector<QString> species) {
     // Sort species in alphabetical order
-    //std::sort(species.begin(), species.end());
 
     int numSpecies = species.size();
 
@@ -712,69 +682,21 @@ void XSCLoaderPlugin::dialogClosedJSON(QString dataSetName, QString typeName)
     treeDataset->setTreeData(_treeData);
     QJsonDocument jsonDoc(_treeData);
     QString jsonString = jsonDoc.toJson();
-    //auto data= treeDataset->getFullDataset<XSCTree>()->getData();
 
-    /*auto datasetName = dataSetName + "_Tree";
-    Dataset<Points> valuesDataset = mv::data().createDataset("Points", datasetName);
-    
 
-    std::vector<float> flatMatrix;
-    int numRows = distanceMatrix.size();
-    int numCols = numRows > 0 ? distanceMatrix[0].size() : 0;
-
-    for (const auto& row : distanceMatrix) {
-        for (const auto& element : row) {
-            flatMatrix.push_back(element);
-        }
-    }
-
-    valuesDataset->setData(flatMatrix.data(), numRows, numCols);
-    valuesDataset->setDimensionNames(_speciesNames);*/
 
     events().notifyDatasetDataChanged(treeDataset);
 
-    /*
-    // Create an output string stream
-    std::ostringstream oss;
 
-    // Iterate over the vector and concatenate elements with commas
-    for (size_t i = 0; i < _speciesNames.size(); ++i) {
-        if (i != 0) {
-            oss << ",";
-        }
-        oss << _speciesNames[i];
-    }
 
-    // Get the resulting string
-    std::string result = oss.str();
-
-    // Print the resulting string
-    std::cout << result << std::endl;
-
-    int speciesCounter = 0;
-    // Print distance matrix
-    for (const auto& row : distanceMatrix) {
-        for (int dist : row) {
-            std::cout << dist << ',';
-        }
-        std::cout << _speciesNames[speciesCounter];
-        speciesCounter = speciesCounter + 1;
-        std::cout << '\n';
-    } */
-    
 }
 
 void XSCLoaderPlugin::dialogClosedCSCBIN(QString dataSetName, QString TypeName)
 {
 
- 
 
-       /* qDebug() << "After reading:";
-        qDebug() << "DataMain rows: " << _binSetRead.dataMain.rows;
-        qDebug() << "DataMain columns: " << _binSetRead.dataMain.columns;
-        qDebug() << "First value in DataMain values: " << _binSetRead.dataMain.values[0];
-        qDebug() << "First dimension name in DataMain: " << QString::fromStdString(_binSetRead.dataMain.dimensionNames[0]);
-        */
+
+
 
         DataMain mainData= _binSetRead.dataMain;
         std::vector<DataClusterForADataset> clusterDataContainer = _binSetRead.dataClustersDerived;
@@ -798,7 +720,7 @@ void XSCLoaderPlugin::dialogClosedCSCBIN(QString dataSetName, QString TypeName)
         //process Derived PointData
         for (auto derivedPointsData : derivedPointsDataContainer)
         {
-            
+
             QString datasetName = "Blank";
                 if (derivedPointsData.derivedpointdatasetName!="")
                 {
@@ -821,7 +743,7 @@ void XSCLoaderPlugin::dialogClosedCSCBIN(QString dataSetName, QString TypeName)
         {
             Dataset<Clusters>  clusterValuesDataset = mv::data().createDataset("Cluster", QString::fromStdString(clusterDatasets.derivedclusterdatasetName), pointValuesDataset);
             events().notifyDatasetAdded(clusterValuesDataset);
-            
+
             for (auto clusterDetails : clusterDatasets.clusterValues)
             {
                 Cluster cluster;
@@ -980,7 +902,6 @@ void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QStr
         QStringList headerColumnNames = _loadedData[0];
         if (typeName == "Normal")
         {
-            //qDebug() << dataSetName;
             auto columnIndexes = getColumnIndexes();
             std::vector<int> stringColumnIndexes = columnIndexes.first;
             std::vector<int> numericColumnIndexes = columnIndexes.second;
@@ -1025,8 +946,6 @@ void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QStr
         }
         else if (typeName == "Meta")
         {
-            //qDebug() << leafColumn;
-            //qDebug() << dataSetName;
             int columnNIndex=0;
             std::map <QString, std::pair<QString, QString>> metaData;
             for (int i = 0; i < headerColumnNames.size(); i++)
@@ -1049,7 +968,7 @@ void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QStr
 
             for (int i = 0; i < keyValues.size(); i++)
             {
-                
+
                 if (stringColumnIndexes.size() > 0) {
                     std::map<QString, QString> tempMapInnerString;
 
@@ -1090,7 +1009,6 @@ void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QStr
 
 
             QString jsonString = mapToJsonString(metaDataMap);
-            //qDebug() << "JSON String:" << jsonString;
             Dataset<XSCTreeMeta> metaValuesDataset = mv::data().createDataset("XSCTreeMeta", dataSetName);
             events().notifyDatasetAdded(metaValuesDataset);
 
@@ -1117,7 +1035,7 @@ void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QStr
             }
 
 
-            
+
 
 
 

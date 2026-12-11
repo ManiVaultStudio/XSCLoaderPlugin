@@ -43,7 +43,6 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
     allDataType = new QRadioButton("Point and Cluster");
     metaDataType = new QRadioButton("Meta");
     metaDataType->setChecked(true);
-    //allDataType->setChecked(true);
 
     okButton = new QPushButton(tr("Close"));
     okButton->setIcon(style()->standardIcon(QStyle::SP_DialogCloseButton));
@@ -73,7 +72,7 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
         };
     connect(allDataType, &QRadioButton::clicked, this, allDataTypeVals);
     connect(metaDataType, &QRadioButton::clicked, this, metaDataTypeVals);
-    
+
     connect(okButton, &QPushButton::pressed, this, &InputDialogCSV::okDialogAction);
 
     connect(addButton, &QPushButton::pressed, this, &InputDialogCSV::closeDialogAction);
@@ -123,7 +122,7 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
 
         }
 
-            
+
         layout->addWidget(addButton);
     }
 
