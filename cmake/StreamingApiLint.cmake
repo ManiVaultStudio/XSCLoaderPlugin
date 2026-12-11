@@ -8,15 +8,16 @@ file(GLOB_RECURSE _plugin_sources
     "${_source_directory}/*.cpp"
     "${_source_directory}/*.h"
     "${_source_directory}/*.hpp"
+    "${_source_directory}/*.inl"
+    "${_source_directory}/*.ipp"
+    "${_source_directory}/*.tpp"
 )
 set(_violations)
 foreach(_source_file IN LISTS _plugin_sources)
     file(READ "${_source_file}" _source_contents)
     if(_source_contents MATCHES "getValueAt\\(" OR
-       _source_contents MATCHES "extractDataForDimension\\(" OR
-       _source_contents MATCHES "extractDataForDimensions\\(" OR
-       _source_contents MATCHES "populateDataForDimensions\\(" OR
-       _source_contents MATCHES "->populateDataForDimensions\\(")
+       _source_contents MATCHES "extractDataForDimensions?\\(" OR
+       _source_contents MATCHES "populateDataForDimensions\\(")
         list(APPEND _violations "${_source_file}")
     endif()
 endforeach()
