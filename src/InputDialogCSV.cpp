@@ -149,7 +149,6 @@ void InputDialogCSV::closeDialogAction()
                emit closeDialogCSV(_dataNameValue->text(), "Meta", _leafOptionValues->currentText());
     }
 
-    //emit closeDialog(_dataNameValue->text());
 }
 
 
