@@ -66,7 +66,7 @@
                                                                      "iscollapsed":false,
                                                                      "branchLength":1.8457,
                                                                      "mean":0.006,
-                                                                     "name":"rhesus_macaque"
+                                                                     "name":"macaque_rhesus"
                                                                   },
                                                                   {
                                                                      "color":"#000000",
@@ -74,7 +74,7 @@
                                                                      "iscollapsed":false,
                                                                      "branchLength":1.8457,
                                                                      "mean":0.55,
-                                                                     "name":"pig_tailed_macaque"
+                                                                     "name":"macaque_nemestrina"
                                                                   }
                                                                ],
                                                                "id":3,
@@ -88,7 +88,7 @@
                                                                "iscollapsed":false,
                                                                "branchLength":6.0275,
                                                                "mean":0.234,
-                                                               "name":"olive_baboon"
+                                                               "name":"baboon"
                                                             }
                                                          ],
                                                          "id":4,
@@ -126,7 +126,7 @@
                                                          "iscollapsed":false,
                                                          "branchLength":14.915,
                                                          "mean":0.0876,
-                                                         "name":"south_american_squirrel_monkey"
+                                                         "name":"squirrel_monkey"
                                                       },
                                                       {
                                                          "color":"#000000",
@@ -194,7 +194,7 @@
                                              "iscollapsed":false,
                                              "branchLength":50.7453,
                                              "mean":0.3456,
-                                             "name":"gray_mouse_lemur"
+                                             "name":"mouse_lemur"
                                           }
                                        ],
                                        "id":11,

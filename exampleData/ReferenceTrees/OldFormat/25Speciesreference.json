@@ -62,7 +62,7 @@
                                           "color": "#000000",
                                           "hastrait": false,
                                           "iscollapsed": false,
-                                          "name": "rhesus_macaque"
+                                          "name": "macaque_rhesus"
                                         },
                                         {
                                           "cluster": 20,
@@ -118,7 +118,7 @@
                                   "color": "#000000",
                                   "hastrait": false,
                                   "iscollapsed": false,
-                                  "name": "south_american_squirrel_monkey"
+                                  "name": "squirrel_monkey"
                                 },
                                 {
                                   "cluster": 20,
@@ -181,7 +181,7 @@
                           "color": "#000000",
                           "hastrait": false,
                           "iscollapsed": false,
-                          "name": "gray_mouse_lemur"
+                          "name": "mouse_lemur"
                         }
                       ],
                       "description": "",
