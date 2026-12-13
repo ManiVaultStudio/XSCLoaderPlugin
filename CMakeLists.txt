@@ -164,4 +164,4 @@ if(MV_BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER "DataPlugins")
+set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER "LoaderPlugins")
