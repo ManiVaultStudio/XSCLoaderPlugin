@@ -37,7 +37,7 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
     addButton = new QPushButton(tr("Import"));
     addButton->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
     qttooltipkit::set(*addButton, tr("Import dataset"), tr("Load the selected file using the options in this dialog."));
-    addButton->setDefault(true);
+    addButton->setDefault(checkTypeValue != "None");
 
 
     allDataType = new QRadioButton("Point and Cluster");
@@ -47,7 +47,7 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
     okButton = new QPushButton(tr("Close"));
     okButton->setIcon(style()->standardIcon(QStyle::SP_DialogCloseButton));
     qttooltipkit::set(*okButton, tr("Close importer"), tr("Dismiss this dialog."));
-    okButton->setDefault(true);
+    okButton->setDefault(checkTypeValue == "None");
     _leafOptionValues = new QComboBox();
     _leafOptionValues->addItems(headers);
     qttooltipkit::set(*_leafOptionValues, tr("Species identifier column"), tr("Choose the CSV column whose values match the leaf names in your reference tree."));
@@ -135,6 +135,13 @@ InputDialogCSV::InputDialogCSV(QWidget* parent, std::string& filePath, std::stri
 
 
     setLayout(layout);
+    // Own controls omitted by the selected import mode.
+    for (QWidget* control : QList<QWidget*>{_dataNameValue, addButton, allDataType, metaDataType, okButton, _leafOptionValues}) {
+        if (!control->parentWidget()) {
+            control->setParent(this);
+            control->hide();
+        }
+    }
     adjustSize();
 }
 

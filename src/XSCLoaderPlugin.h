@@ -57,11 +57,6 @@ struct BinSet
 // =============================================================================
 // Loader
 // =============================================================================
-struct ClusterInput {
-    std::string value1;
-    std::string value2;
-    std::string cluster;
-};
 class XSCLoaderPlugin : public LoaderPlugin
 {
     Q_OBJECT
@@ -73,10 +68,6 @@ public:
 
     void loadData() Q_DECL_OVERRIDE;
 
-    void saveBinSet(const BinSet& binSet, const std::string& filename);
-    std::pair<BinSet, QString> readBinSet(const std::string& filename);
-
-
 public slots:
     void dialogClosedCSV(QString dataSetName, QString TypeName, QString leafColumn);
     void dialogClosedJSON(QString dataSetName, QString TypeName);
@@ -87,27 +78,9 @@ public slots:
     std::vector<float> extractNumericColumnValues(int columnIndex);
 
 private:
-    QString _dataSetName;
     std::vector<QStringList> _loadedData;
-    std::string checkTypeValue = "None";
-    std::map<int, std::vector<float>> _numericColumnValues;
-    std::map<int, std::vector<std::string>> _stringColumnStrings;
-    std::map<int, std::string> _columnHeaderNameValues;
-
-    std::vector<QString> _speciesNames;
-    std::vector<ClusterInput> _speciesOrder;
-    QString pointValuesDatasetName;
-    int pointValuesDatasetDatasetNumPoints;
-    int pointValuesDatasetDatasetNumDimensions;
-    std::vector<QString>  pointValuesDatasetDatasetDimensionNames;
-    std::vector<QString>  clusterValuesDatasetDatasetClusterNames;
-    std::vector<float> pointValuesDatasetDatasetDataValues;
-    QString clusterValuesDatasetName;
-    QString identifierDatasetName;
-    std::vector<float> identifierDatasetCell;
-    std::vector<QString> identifierDatasetCellDimensionNames;
     QJsonObject _treeData;  
-    BinSet    _binSetRead;
+    BinSet _binSetRead{};
 };
 
 

@@ -13,7 +13,6 @@
 #include <QTextStream>
 #include <QStringList>
 #include <algorithm>
-#include <QSet>
 #include <set>
 #include <iostream>
 #include <string>
@@ -23,7 +22,6 @@
 #include <QFileDialog>
 #include <QJsonObject>
 #include <QJsonDocument>
-#include <sstream>
 
 
 Q_PLUGIN_METADATA(IID "nl.tudelft.XSCLoaderPlugin")
@@ -35,8 +33,7 @@ using namespace mv;
 // =============================================================================
 
 XSCLoaderPlugin::XSCLoaderPlugin(const PluginFactory* factory):
-    LoaderPlugin(factory),
-    _dataSetName("")
+    LoaderPlugin(factory)
 {
 }
 
@@ -55,135 +52,85 @@ void XSCLoaderPlugin::init()
 
 }
 
-/**
- * Mandatory override function. Gets called when someone selects the XSC Loader option
- * from the menu containing loader plugins. This function is responsible for opening the
- * file(s) the user wants to open, process them appropriately and pass the final data to the core.
- */
-
-bool areAllStrings(const QStringList& list) {
-    for (const QString& str : list) {
-        bool numeric = false;
-        str.toDouble(&numeric);
-        if (numeric || str.trimmed().isEmpty()) {
-            // If conversion to int is successful or the string is empty,
-            // it's not a pure string value
-            return false;
-        }
-    }
-    return true;
-}
-
-
-
-bool areAllNumeric(const QStringList& list) {
-    for (const QString& str : list) {
-        bool numeric = false;
-        str.toDouble(&numeric);
-        if (!numeric) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool areAllValuesUnique(const QStringList& list) {
-    QSet<QString> uniqueSet;
-
-    for (const QString& str : list) {
-        if (uniqueSet.contains(str)) {
-            return false;  // Found a duplicate
-        }
-        uniqueSet.insert(str);
-    }
-
-    return true;  // All values are unique
-}
-
-bool areAllValuesNonEmpty(const QStringList& list) {
-    // Check if all values are non-empty
-    for (const QString& str : list) {
-        if (str.isEmpty()) {
-            return false;  // Found an empty string
-        }
-    }
-    return true;  // All values are non-empty
-}
-
-bool areListsEqual(const QStringList& list1, const QStringList& list2) {
-    if (list1.size() != list2.size()) {
-        return false;  // Different sizes, can't be equal
-    }
-
-    for (int i = 0; i < list1.size(); ++i) {
-        if (list1.at(i) != list2.at(i)) {
-            return false;  // Different elements at the same position
-        }
-    }
-
-    return true;  // Lists are equal
-}
-
-bool areAllValuesNumeric(const std::vector<QStringList>& data) {
-    for (const auto& strList : data) {
-        for (const QString& str : strList) {
-            bool isNumeric;
-            str.toDouble(&isNumeric);  // Try to convert to a double
-            if (!isNumeric) {
-                return false;  // Found a non-numeric value
-            }
-        }
-    }
-    return true;  // All values are numeric
-}
-bool areAllValuesZeroOrOne(const std::vector<QStringList>& data) {
-    for (const auto& strList : data) {
-        for (const QString& str : strList) {
-            bool isNumeric;
-            double numericValue = str.toDouble(&isNumeric);
-
-            if (!isNumeric || (numericValue != 0.0 && numericValue != 1.0)) {
-                return false;  // Found a non-0 or non-1 value
-            }
-        }
-    }
-    return true;  // All values are 0 or 1
-}
-
-
-bool areAllValuesNonEmpty(const std::vector<QStringList>& loadedData) {
-    for (const auto& tokens : loadedData) {
-        for (const QString& value : tokens) {
-            if (value.isEmpty()) {
-                return false; // At least one value is empty
-            }
-        }
-    }
-    return true; // All values are non-empty
-}
-bool isNumeric(const QString& str)
+namespace {
+QStringList readCsvRow(QTextStream& input, const QString& fileName)
 {
-    bool ok;
-    QString copy = str;
-    copy.remove(',');
-    copy.toDouble(&ok);
+    QString line = input.readLine();
+    if (line.trimmed().isEmpty())
+        return {};
+    if (!line.contains('"'))
+        return line.split(',');
+
+    QStringList fields;
+    QString value;
+    bool quoted = false;
+    for (;;) {
+        for (qsizetype i = 0; i < line.size(); ++i) {
+            const auto c = line.at(i);
+            if (c == '"') {
+                if (quoted && i + 1 < line.size() && line.at(i + 1) == '"') {
+                    value += '"';
+                    ++i;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (c == ',' && !quoted) {
+                fields.append(value);
+                value.clear();
+            } else {
+                value += c;
+            }
+        }
+        if (!quoted)
+            break;
+        if (input.atEnd())
+            throw DataLoadException(fileName, "Unterminated quoted CSV field.");
+        value += '\n';
+        line = input.readLine();
+    }
+    fields.append(value);
+    return fields;
+}
+
+bool parseNumber(const QString& text, float& value)
+{
+    bool ok = false;
+    value = text.contains(',') ? QLocale::c().toFloat(text, &ok) : text.toFloat(&ok);
     return ok;
 }
-bool hasNumericColumn(const std::vector<QStringList>& loadedData)
+
+void makeHeadersUnique(QStringList& headers)
 {
-    for (const auto& row : loadedData)
-    {
-        for (const QString& element : row)
-        {
-            if (isNumeric(element))
-            {
-                return true; // At least one column is numeric
-            }
+    QSet<QString> used(headers.cbegin(), headers.cend());
+    QHash<QString, int> counts;
+    for (auto& header : headers) {
+        auto& count = counts[header];
+        if (count == 0) {
+            count = 1;
+            continue;
         }
+        QString candidate;
+        do {
+            candidate = header + "_" + QString::number(++count);
+        } while (used.contains(candidate));
+        used.insert(candidate);
+        header = candidate;
     }
-    return false; // No numeric column found
 }
 
+bool uniqueTextColumn(const std::vector<QStringList>& rows, int column)
+{
+    QSet<QString> seen;
+    for (std::size_t row = 1; row < rows.size(); ++row) {
+        const auto& text = rows[row].at(column);
+        float value;
+        if (text.trimmed().isEmpty() || parseNumber(text, value) || seen.contains(text))
+            return false;
+        seen.insert(text);
+    }
+    return true;
+}
+}
 
 QJsonObject convertJsonArray(QJsonObject& jsonObject, int& id) {
     QJsonObject newObject;
@@ -240,130 +187,54 @@ void XSCLoaderPlugin::loadData()
         "",
         "JSON and CSV Files (*.json *.csv)"
     );
-    checkTypeValue = "None";
+    std::string checkTypeValue = "None";
     if (fileName.isEmpty())
     {
         return;
     }
-    if (fileName.endsWith(".csv") || fileName.endsWith(".json"))
+    if (fileName.endsWith(".csv", Qt::CaseInsensitive) || fileName.endsWith(".json", Qt::CaseInsensitive))
     {
         QFile file(fileName);
 
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
             throw DataLoadException(fileName, "File was not found at location.");
 
-        if (fileName.endsWith(".csv")) {
+        if (fileName.endsWith(".csv", Qt::CaseInsensitive)) {
             _loadedData.clear();
             qDebug() << "Loading CSV file: " << fileName;
 
 
             QTextStream in(&file);
 
-            if (!file.atEnd()) {
-                // Read data from the file
-                while (!in.atEnd()) {
-                    QString line = in.readLine();
-                    if (line.trimmed().isEmpty())
-                        continue;
-                    QRegularExpression regex("\"([0-9]+),([0-9]+)\"");
-                    line.replace(regex, "\\1\\2");
-                    line.replace("\"", "");
-                    QStringList tokens = line.split(",");
-                    _loadedData.push_back(tokens);
+            while (!in.atEnd()) {
+                auto row = readCsvRow(in, fileName);
+                if (row.isEmpty())
+                    continue;
+                if (!_loadedData.empty()) {
+                    const auto width = _loadedData.front().size();
+                    while (row.size() > width && row.last().isEmpty())
+                        row.removeLast();
+                    if (row.size() > width)
+                        throw DataLoadException(fileName, "CSV row has more fields than the header.");
+                    row.resize(width);
                 }
+                _loadedData.push_back(std::move(row));
             }
-            else
-            {
-                throw DataLoadException(fileName, "File is empty.");
-            }
-            // Remove last empty rows
-            while (!_loadedData.empty() && _loadedData.back().isEmpty())
-            {
-                _loadedData.pop_back();
-            }
-
-            // Remove last empty columns
-            if (!_loadedData.empty())
-            {
-                int maxColumns = _loadedData[0].size();
-
-                for (int i = _loadedData.size() - 1; i >= 0; --i)
-                {
-                    QStringList& row = _loadedData[i];
-
-                    while (!row.isEmpty() && row.back().isEmpty())
-                    {
-                        row.pop_back();
-                    }
-
-                    if (row.size() < maxColumns)
-                    {
-                        // Add empty strings to make the row size equal to maxColumns
-                        row += QStringList(maxColumns - row.size(), "");
-                    }
-                }
-            }
-            if (_loadedData.size() < 2 || _loadedData.front().isEmpty())
+            if (_loadedData.size() < 2)
                 throw DataLoadException(fileName, "CSV requires a header and at least one data row.");
-            //  Extract header row
-            QStringList headerRow = _loadedData[0];
-            std::map<QString, int> headerCount;
-            for (int i = 0; i < headerRow.size(); ++i) {
-                QString& header = headerRow[i];
-                if (headerCount.count(header) > 0) {
-                    // If the header is already in the map, increment its count and append the count to the header
-                    header = header + "_" + QString::number(++headerCount[header]);
-                }
-                else {
-                    // If the header is not in the map, add it with a count of 1
-                    headerCount[header] = 1;
-                }
-            }
 
-            // Update the header row in the loaded data
-            _loadedData[0] = headerRow;
+            auto& headers = _loadedData.front();
+            makeHeadersUnique(headers);
             QStringList uniqueStringColumns;
-            if (!_loadedData.empty())
-            {
-
-
-                // Create a list to store the names of columns that only contain unique string values
-
-
-                // Iterate over each column
-                for (int col = 0; col < headerRow.size(); ++col) {
-                    QStringList columnData;
-
-                    // Gather the data for this column
-                    for (int row = 1; row < _loadedData.size(); ++row) {  // Start from 1 to skip the header row
-                        columnData.push_back(_loadedData[row][col]);
-                    }
-
-                    // Check if all values in the column are strings and unique
-                    if (areAllStrings(columnData) && areAllValuesUnique(columnData)) {
-                        uniqueStringColumns.push_back(headerRow[col]);
-                    }
-                }
-                bool checkNumeric = hasNumericColumn(_loadedData);
-
-                if (uniqueStringColumns.count() > 0 && checkNumeric)
-                {
-                    checkTypeValue = "AllData";
-                }
-
-                else if (uniqueStringColumns.count() > 0)
-                {
-                    checkTypeValue = "MetaData";
-                }
-
-                else if (hasNumericColumn(_loadedData))
-                {
-                    checkTypeValue = "NormalData";
-                }
-
-
+            for (int col = 0; col < headers.size(); ++col) {
+                if (uniqueTextColumn(_loadedData, col))
+                    uniqueStringColumns.append(headers.at(col));
             }
-
+            const bool hasNumbers = !getColumnIndexes().second.empty();
+            if (!uniqueStringColumns.isEmpty())
+                checkTypeValue = hasNumbers ? "AllData" : "MetaData";
+            else if (hasNumbers)
+                checkTypeValue = "NormalData";
 
             // Gather some knowledge about the data from the user
             auto fileNameString = fileName.toStdString();
@@ -373,18 +244,15 @@ void XSCLoaderPlugin::loadData()
             connect(&inputDialog, &InputDialogCSV::closeDialogCSV, this, &XSCLoaderPlugin::dialogClosedCSV);
 
 
-            int inputOk = inputDialog.exec();
+            inputDialog.exec();
 
 
         }
-        else if (fileName.endsWith(".json")) {
+        else if (fileName.endsWith(".json", Qt::CaseInsensitive)) {
             _treeData = QJsonObject{};
             qDebug() << "Loading JSON file: " << fileName;
 
             QString message = "";
-            QFile file(fileName);
-            if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-                throw DataLoadException(fileName, "File was not found at location.");
 
             QByteArray jsonData = file.readAll();
             file.close();
@@ -417,183 +285,69 @@ void XSCLoaderPlugin::loadData()
             connect(&inputDialog, &InputDialogJSON::closeDialogJSON, this, &XSCLoaderPlugin::dialogClosedJSON);
 
 
-            int inputOk = inputDialog.exec();
+            inputDialog.exec();
         }
     }
 
 }
 
-// Function to generate a distance matrix
-std::vector<std::vector<float>> generateDistanceMatrix(const std::vector<ClusterInput>& clusterOrder, std::vector<QString> species) {
-    // Sort species in alphabetical order
-
-    int numSpecies = species.size();
-
-    // Initialize distance matrix with 0
-    std::vector<std::vector<float>> distanceMatrix(numSpecies, std::vector<float>(numSpecies, 0));
-
-    // Create a map to store the desired order of clustering
-    std::map<std::string, int> orderMap;
-    int order = 0;
-    for (const auto& input : clusterOrder) {
-        if (orderMap.count(input.value1) == 0) {
-            orderMap[input.value1] = order++;
-        }
-        if (orderMap.count(input.value2) == 0) {
-            orderMap[input.value2] = order++;
-        }
-    }
-
-    // Set distances based on desired clustering
-    for (int i = 0; i < numSpecies; ++i) {
-        for (int j = i + 1; j < numSpecies; ++j) {
-            // Set distance based on the order in which clusters should be merged
-            int order_i = (orderMap.count(species[i].toStdString()) > 0) ? orderMap[species[i].toStdString()] : INT_MAX;
-            int order_j = (orderMap.count(species[j].toStdString()) > 0) ? orderMap[species[j].toStdString()] : INT_MAX;
-            distanceMatrix[i][j] = distanceMatrix[j][i] = std::max(order_i, order_j);
-        }
-    }
-
-    return distanceMatrix;
-}
-
-
-void storeColumns(const std::vector<QStringList>& loadedData, std::map<int, std::vector<float>>& numericColumns, std::map<int, std::vector<std::string>>& stringColumns, std::map<int, std::string>& columnNames) {
-    // Assuming headerRow is already initialized
-    QStringList headerRow = loadedData[0];
-    int numRows = loadedData.size() - 1; // Number of rows excluding the header
-
-    for (int col = 0; col < headerRow.size(); ++col) {
-        // Get column name
-        std::string columnName = headerRow[col].toStdString();
-        columnNames[col] = columnName;
-
-        // Check if the column is numeric
-        bool isNumericColumn = true;
-        for (int row = 1; row < loadedData.size(); ++row) {
-            bool isNumericValue;
-            loadedData[row][col].toFloat(&isNumericValue);
-            if (!isNumericValue) {
-                isNumericColumn = false;
-                break;
-            }
-        }
-
-        // Store values based on whether the column is numeric or not
-        if (isNumericColumn) {
-            std::vector<float> numericValues;
-            for (int row = 1; row <= numRows; ++row) {
-                float value = -1.0; // Placeholder for missing numeric value
-                if (row < loadedData.size()) {
-                    bool isNumericValue;
-                    value = loadedData[row][col].toFloat(&isNumericValue);
-                    if (!isNumericValue) {
-                        value = -1.0; // If the value is not numeric, use the placeholder
-                    }
-                }
-                numericValues.push_back(value);
-            }
-            numericColumns[col] = numericValues;
-        }
-        else {
-            std::vector<std::string> stringValues;
-            for (int row = 1; row <= numRows; ++row) {
-                std::string value = "None"; // Placeholder for missing non-numeric value
-                if (row < loadedData.size()) {
-                    value = loadedData[row][col].toStdString();
-                }
-                stringValues.push_back(value);
-            }
-            stringColumns[col] = stringValues;
-        }
-    }
-}
-
-void XSCLoaderPlugin::dialogClosedJSON(QString dataSetName, QString typeName)
+void XSCLoaderPlugin::dialogClosedJSON(QString dataSetName, QString)
 {
-    // Generate distance matrix
-    std::vector<std::vector<float>> distanceMatrix = generateDistanceMatrix(_speciesOrder, _speciesNames);
-
     Dataset<XSCTree> treeDataset = mv::data().createDataset("XSCTree", dataSetName + "_Tree");
     events().notifyDatasetAdded(treeDataset);
     treeDataset->setTreeData(_treeData);
-    QJsonDocument jsonDoc(_treeData);
-    QString jsonString = jsonDoc.toJson();
-
-
-
     events().notifyDatasetDataChanged(treeDataset);
-
-
-
 }
 
-void XSCLoaderPlugin::dialogClosedCSCBIN(QString dataSetName, QString TypeName)
+void XSCLoaderPlugin::dialogClosedCSCBIN(QString dataSetName, QString)
 {
+    const auto validShape = [](const auto& data) {
+        return data.rows > 0 && data.columns > 0 &&
+               data.values.size() == static_cast<std::size_t>(data.rows) * data.columns;
+    };
+    auto& mainData = _binSetRead.dataMain;
+    if (!validShape(mainData))
+        return;
 
+    const auto populate = [](Dataset<Points> dataset, auto& data) {
+        std::vector<QString> names;
+        names.reserve(data.dimensionNames.size());
+        for (const auto& name : data.dimensionNames)
+            names.push_back(QString::fromStdString(name));
+        events().notifyDatasetAdded(dataset);
+        dataset->setData(data.values.data(), data.rows, data.columns);
+        dataset->setDimensionNames(names);
+        events().notifyDatasetDataChanged(dataset);
+    };
 
+    Dataset<Points> points = mv::data().createDataset("Points", dataSetName);
+    populate(points, mainData);
+    for (auto& data : _binSetRead.dataPointsDerived) {
+        if (!validShape(data))
+            continue;
+        const auto name = data.derivedpointdatasetName.empty() ? QStringLiteral("Blank")
+                                                              : QString::fromStdString(data.derivedpointdatasetName);
+        Dataset<Points> child = mv::data().createDataset("Points", name, points);
+        populate(child, data);
+    }
 
-
-
-        DataMain mainData= _binSetRead.dataMain;
-        std::vector<DataClusterForADataset> clusterDataContainer = _binSetRead.dataClustersDerived;
-        std::vector<DataPointsDerived> derivedPointsDataContainer= _binSetRead.dataPointsDerived;
-
-
-        //processMainData
-        int NumberOfRows= mainData.rows;
-        int mainDataNumOfDims = mainData.columns;
-        std::vector<QString> mainDataDimensionNames;
-        for (const auto& str : mainData.dimensionNames) {
-            mainDataDimensionNames.push_back(QString::fromStdString(str));
+    for (const auto& data : _binSetRead.dataClustersDerived) {
+        Dataset<Clusters> clusters = mv::data().createDataset("Cluster", QString::fromStdString(data.derivedclusterdatasetName), points);
+        events().notifyDatasetAdded(clusters);
+        for (const auto& details : data.clusterValues) {
+            Cluster cluster;
+            cluster.setName(QString::fromStdString(details.clusterName));
+            std::vector<uint32_t> indices;
+            indices.reserve(details.clusterIndices.size());
+            for (int index : details.clusterIndices)
+                if (index >= 0 && index < mainData.rows)
+                    indices.push_back(static_cast<uint32_t>(index));
+            cluster.setIndices(indices);
+            cluster.setColor(QColor(QString::fromStdString(details.clusterColor)));
+            clusters->addCluster(cluster);
         }
-
-        Dataset<Points> pointValuesDataset = mv::data().createDataset("Points", dataSetName);
-        events().notifyDatasetAdded(pointValuesDataset);
-        pointValuesDataset->setData(mainData.values.data(), NumberOfRows, mainData.columns);
-        pointValuesDataset->setDimensionNames(mainDataDimensionNames);
-        events().notifyDatasetDataChanged(pointValuesDataset);
-
-        //process Derived PointData
-        for (auto derivedPointsData : derivedPointsDataContainer)
-        {
-
-            QString datasetName = "Blank";
-                if (derivedPointsData.derivedpointdatasetName!="")
-                {
-                    datasetName = QString::fromStdString(derivedPointsData.derivedpointdatasetName);
-                }
-            Dataset<Points>  derivedPointsDataset = mv::data().createDataset("Points", datasetName, pointValuesDataset);
-            events().notifyDatasetAdded(derivedPointsDataset);
-            derivedPointsDataset->setData(derivedPointsData.values.data(), derivedPointsData.rows, derivedPointsData.columns);
-
-            std::vector<QString> derivedDataDimensionNames;
-            for (const auto& str : derivedPointsData.dimensionNames) {
-                derivedDataDimensionNames.push_back(QString::fromStdString(str));
-            }
-            derivedPointsDataset->setDimensionNames(derivedDataDimensionNames);
-            events().notifyDatasetDataChanged(derivedPointsDataset);
-        }
-
-        //processDerivedClusterData
-        for (auto clusterDatasets : clusterDataContainer)
-        {
-            Dataset<Clusters>  clusterValuesDataset = mv::data().createDataset("Cluster", QString::fromStdString(clusterDatasets.derivedclusterdatasetName), pointValuesDataset);
-            events().notifyDatasetAdded(clusterValuesDataset);
-
-            for (auto clusterDetails : clusterDatasets.clusterValues)
-            {
-                Cluster cluster;
-                cluster.setName(QString::fromStdString(clusterDetails.clusterName));
-                std::vector<uint32_t> indices(clusterDetails.clusterIndices.begin(), clusterDetails.clusterIndices.end());
-                cluster.setIndices(indices);
-                cluster.setColor(QColor(QString::fromStdString(clusterDetails.clusterColor)));
-                clusterValuesDataset->addCluster(cluster);
-            }
-            events().notifyDatasetDataChanged(clusterValuesDataset);
-
-        }
-
+        events().notifyDatasetDataChanged(clusters);
+    }
 }
 
 std::vector<QString> XSCLoaderPlugin::extractStringColumnValues(int columnIndex) {
@@ -605,7 +359,7 @@ std::vector<QString> XSCLoaderPlugin::extractStringColumnValues(int columnIndex)
         return columnValues;
     }
 
-    // Gather the data for this column
+    columnValues.reserve(_loadedData.size() - 1);
     for (int row = 1; row < _loadedData.size(); ++row) {  // Start from 1 to skip the header row
         columnValues.push_back(_loadedData[row][columnIndex]);
     }
@@ -622,16 +376,12 @@ std::vector<float> XSCLoaderPlugin::extractNumericColumnValues(int columnIndex) 
         return columnValues;
     }
 
-    // Gather the data for this column
+    columnValues.reserve(_loadedData.size() - 1);
     for (int row = 1; row < _loadedData.size(); ++row) {  // Start from 1 to skip the header row
-        bool isNumeric;
-        float value = _loadedData[row][columnIndex].toFloat(&isNumeric);
-        if (isNumeric) {
-            columnValues.push_back(value);
-        }
-        else {
-            qWarning() << "Non-numeric value in numeric column: " << _loadedData[row][columnIndex];
-        }
+        float value;
+        if (!parseNumber(_loadedData[row].at(columnIndex), value))
+            return {};
+        columnValues.push_back(value);
     }
 
     return columnValues;
@@ -641,249 +391,110 @@ std::pair<std::vector<int>, std::vector<int>> XSCLoaderPlugin::getColumnIndexes(
     std::vector<int> stringColumnIndexes;
     std::vector<int> numericColumnIndexes;
 
-    // Get the column names
-    QStringList columnNames = _loadedData[0];
-
-    // Iterate over each column
-    for (int col = 0; col < columnNames.size(); ++col) {
-        QStringList columnData;
-
-        // Gather the data for this column
-        for (int row = 1; row < _loadedData.size(); ++row) {  // Start from 1 to skip the header row
-            columnData.push_back(_loadedData[row][col]);
-        }
-
-        // Check if any values in the column are strings
-        if (std::any_of(columnData.begin(), columnData.end(), [](const QString& str) { return !isNumeric(str); })) {
-            stringColumnIndexes.push_back(col);
-        }
-
-        // Check if any values in the column are numeric
-        else if (std::any_of(columnData.begin(), columnData.end(), [](const QString& str) { return isNumeric(str); })) {
-            numericColumnIndexes.push_back(col);
-        }
+    if (_loadedData.size() < 2)
+        return {};
+    for (int col = 0; col < _loadedData.front().size(); ++col) {
+        const bool numeric = std::all_of(_loadedData.cbegin() + 1, _loadedData.cend(), [col](const auto& row) {
+            float value;
+            return parseNumber(row.at(col), value);
+        });
+        (numeric ? numericColumnIndexes : stringColumnIndexes).push_back(col);
     }
-
-    return std::make_pair(stringColumnIndexes, numericColumnIndexes);
+    return {std::move(stringColumnIndexes), std::move(numericColumnIndexes)};
 }
 
-
-std::tuple<std::vector<int>, std::vector<int>, std::vector<int>> XSCLoaderPlugin::getValueIndexes() {
-    std::vector<int> stringColumnIndexes;
-    std::vector<int> numericColumnIndexes;
-    std::vector<int> colorColumnIndexes;
-
-    // Get the column names
-    QStringList columnNames = _loadedData[0];
-
-    // Regular expression for hexadecimal color code
-    QRegularExpression colorRegex("^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$");
-
-    // Iterate over each column
-    for (int col = 0; col < columnNames.size(); ++col) {
-        QStringList columnData;
-
-        // Gather the data for this column
-        for (int row = 1; row < _loadedData.size(); ++row) {  // Start from 1 to skip the header row
-            columnData.push_back(_loadedData[row][col]);
-        }
-
-        // Check if any values in the column are strings
-        if (std::any_of(columnData.begin(), columnData.end(), [](const QString& str) { return !isNumeric(str); })) {
-            // Check if any values in the column are colors
-            if (std::any_of(columnData.begin(), columnData.end(), [&colorRegex](const QString& str) { return colorRegex.match(str).hasMatch(); })) {
-                colorColumnIndexes.push_back(col);
-            }
-            else {
-                stringColumnIndexes.push_back(col);
-            }
-        }
-        else {  // If all values are numeric
-            numericColumnIndexes.push_back(col);
-        }
-    }
-
-    return std::make_tuple(stringColumnIndexes, numericColumnIndexes, colorColumnIndexes);
-}
-
-
-
-QJsonObject mapToJson(const std::map<QString, std::map<QString, std::map<QString, QString>>>& map) {
-    QJsonObject obj;
-    for (const auto& pair : map) {
-        QJsonObject innerObj;
-        for (const auto& innerPair : pair.second) {
-            QJsonObject innerInnerObj;
-            for (const auto& innerInnerPair : innerPair.second) {
-                innerInnerObj[innerInnerPair.first] = innerInnerPair.second;
-            }
-            innerObj[innerPair.first] = innerInnerObj;
-        }
-        obj[pair.first] = innerObj;
-    }
-    return obj;
-}
-
-// Function to convert std::map to JSON formatted string
-QString mapToJsonString(const std::map<QString, std::map<QString, std::map<QString, QString>>>& map) {
-    QJsonObject obj = mapToJson(map);
-    QJsonDocument doc(obj);
-    return doc.toJson(QJsonDocument::Compact);
-}
-void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName,QString leafColumn)
+std::tuple<std::vector<int>, std::vector<int>, std::vector<int>> XSCLoaderPlugin::getValueIndexes()
 {
-
-
-    if (checkTypeValue ==  "AllData" || checkTypeValue == "MetaData")
-    {
-        QStringList headerColumnNames = _loadedData[0];
-        if (typeName == "Normal")
-        {
-            auto columnIndexes = getColumnIndexes();
-            std::vector<int> stringColumnIndexes = columnIndexes.first;
-            std::vector<int> numericColumnIndexes = columnIndexes.second;
-            std::vector<int> pointData;
-            std::vector<QString>   dimensionNames;
-            for (int i = 0; i < numericColumnIndexes.size(); i++)
-            {
-                std::vector<float> numericValues = extractNumericColumnValues(numericColumnIndexes[i]);
-                for (int j = 0; j < numericValues.size(); j++)
-                {
-                    pointData.push_back(numericValues[j]);
-                }
-                dimensionNames.push_back(headerColumnNames[numericColumnIndexes[i]]);
-            }
-            Dataset<Points> pointValuesDataset = mv::data().createDataset("Points", dataSetName);
-            events().notifyDatasetAdded(pointValuesDataset);
-            pointValuesDataset->setData(pointData.data(), pointData.size() / dimensionNames.size(), dimensionNames.size());
-            pointValuesDataset->setDimensionNames(dimensionNames);
-            events().notifyDatasetDataChanged(pointValuesDataset);
-
-
-            for (int i = 0; i < stringColumnIndexes.size(); i++)
-            {
-                QString clusterDatasetName = headerColumnNames[stringColumnIndexes[i]];
-                std::vector<QString> stringValues = extractStringColumnValues(stringColumnIndexes[i]);
-                std::map<QString, std::vector<unsigned>> clusterDetailsContainer;
-                for (unsigned j = 0; j < stringValues.size(); ++j) {
-                    clusterDetailsContainer[stringValues[j]].push_back(j);
-                }
-                Dataset<Clusters> clusterValuesDataset = mv::data().createDataset("Cluster", clusterDatasetName, pointValuesDataset);
-                events().notifyDatasetAdded(clusterValuesDataset);
-                for (const auto& pair : clusterDetailsContainer) {
-                    Cluster cluster;
-                    cluster.setName(pair.first);
-                    cluster.setIndices(pair.second);
-                    cluster.setColor(QColor(Qt::gray));
-                    clusterValuesDataset->addCluster(cluster);
-                }
-                events().notifyDatasetDataChanged(clusterValuesDataset);
-            }
-
-        }
-        else if (typeName == "Meta")
-        {
-            int columnNIndex=0;
-            std::map <QString, std::pair<QString, QString>> metaData;
-            for (int i = 0; i < headerColumnNames.size(); i++)
-            {
-                if (headerColumnNames[i] == leafColumn)
-                {
-                    columnNIndex=i;
-                    break;
-                }
-
-            }
-
-            std::vector<int> stringColumnIndexes, numericColumnIndexes, colorColumnIndexes;
-            std::tie(stringColumnIndexes, numericColumnIndexes, colorColumnIndexes) = getValueIndexes();
-            std::vector<QString> keyValues= extractStringColumnValues(columnNIndex);
-
-
-
-            std::map<QString, std::map<QString, std::map<QString,QString>>> metaDataMap;
-
-            for (int i = 0; i < keyValues.size(); i++)
-            {
-
-                if (stringColumnIndexes.size() > 0) {
-                    std::map<QString, QString> tempMapInnerString;
-
-                    for (int j = 0; j < stringColumnIndexes.size(); j++)
-                    {
-
-                        tempMapInnerString[headerColumnNames[stringColumnIndexes[j]]] = _loadedData[i + 1][stringColumnIndexes[j]];
-                    }
-                    metaDataMap[keyValues[i]]["String"] = tempMapInnerString;
-                }
-
-
-                if (colorColumnIndexes.size() > 0) {
-                    std::map<QString,QString> tempMapInnerColor;
-
-                    for (int j = 0; j < colorColumnIndexes.size(); j++)
-                    {
-
-                        tempMapInnerColor[headerColumnNames[colorColumnIndexes[j]]] = _loadedData[i + 1][colorColumnIndexes[j]];
-                    }
-                    metaDataMap[keyValues[i]]["Color"] = tempMapInnerColor;
-                }
-
-                ;
-                if (numericColumnIndexes.size() > 0) {
-                    std::map<QString, QString> tempMapInnerNumeric;
-
-                    for (int j = 0; j < numericColumnIndexes.size(); j++)
-                    {
-
-                        tempMapInnerNumeric[headerColumnNames[numericColumnIndexes[j]]] = _loadedData[i + 1][numericColumnIndexes[j]];
-                    }
-                    metaDataMap[keyValues[i]]["Numeric"] = tempMapInnerNumeric;
-
-                }
-
-            }
-
-
-            QString jsonString = mapToJsonString(metaDataMap);
-            Dataset<XSCTreeMeta> metaValuesDataset = mv::data().createDataset("XSCTreeMeta", dataSetName);
-            events().notifyDatasetAdded(metaValuesDataset);
-
-
-            QJsonDocument doc = QJsonDocument::fromJson(jsonString.toUtf8());
-
-            if (!doc.isNull())
-            {
-                if (doc.isObject())
-                {
-                    QJsonObject jsonObj = doc.object();
-                    metaValuesDataset->setTreeMetaData(jsonObj);
-                    events().notifyDatasetDataChanged(metaValuesDataset);
-                    // Now jsonObj holds your JSON object
-                }
-                else
-                {
-                    qDebug() << "Document is not an object";
-                }
-            }
-            else
-            {
-                qDebug() << "Invalid JSON...\n";// << jsonString;
-            }
-
-
-
-
-
-
-        }
-
-    }
-
-
-
+    auto [strings, numbers] = getColumnIndexes();
+    std::vector<int> colors;
+    const QRegularExpression colorRegex("^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$");
+    const auto isColor = [&](int col) {
+        return std::any_of(_loadedData.cbegin() + 1, _loadedData.cend(), [&](const auto& row) {
+            return colorRegex.match(row.at(col)).hasMatch();
+        });
+    };
+    const auto firstColor = std::stable_partition(strings.begin(), strings.end(), [&](int col) { return !isColor(col); });
+    colors.assign(firstColor, strings.end());
+    strings.erase(firstColor, strings.end());
+    return {std::move(strings), std::move(numbers), std::move(colors)};
 }
 
+void XSCLoaderPlugin::dialogClosedCSV(QString dataSetName, QString typeName, QString leafColumn)
+{
+    if (_loadedData.size() < 2)
+        return;
+    const auto& headers = _loadedData.front();
+    if (typeName == "Normal") {
+        const auto [strings, numbers] = getColumnIndexes();
+        if (numbers.empty())
+            return;
+
+        std::vector<QString> dimensionNames;
+        for (int col : numbers)
+            dimensionNames.push_back(headers.at(col));
+
+        // PointData expects consecutive dimensions for each row.
+        std::vector<float> pointData;
+        pointData.reserve((_loadedData.size() - 1) * numbers.size());
+        for (std::size_t row = 1; row < _loadedData.size(); ++row) {
+            for (int col : numbers) {
+                float value;
+                if (!parseNumber(_loadedData[row].at(col), value))
+                    return;
+                pointData.push_back(value);
+            }
+        }
+
+        Dataset<Points> points = mv::data().createDataset("Points", dataSetName);
+        events().notifyDatasetAdded(points);
+        points->setData(std::move(pointData), dimensionNames.size());
+        points->setDimensionNames(dimensionNames);
+        events().notifyDatasetDataChanged(points);
+
+        for (int col : strings) {
+            std::map<QString, std::vector<unsigned>> groups;
+            for (std::size_t row = 1; row < _loadedData.size(); ++row)
+                groups[_loadedData[row].at(col)].push_back(static_cast<unsigned>(row - 1));
+
+            Dataset<Clusters> clusters = mv::data().createDataset("Cluster", headers.at(col), points);
+            events().notifyDatasetAdded(clusters);
+            for (const auto& [name, indices] : groups) {
+                Cluster cluster;
+                cluster.setName(name);
+                cluster.setIndices(indices);
+                cluster.setColor(QColor(Qt::gray));
+                clusters->addCluster(cluster);
+            }
+            events().notifyDatasetDataChanged(clusters);
+        }
+    } else if (typeName == "Meta") {
+        const auto key = headers.indexOf(leafColumn);
+        if (key < 0)
+            return;
+        const auto [strings, numbers, colors] = getValueIndexes();
+        QJsonObject metadata;
+        for (std::size_t row = 1; row < _loadedData.size(); ++row) {
+            const auto& values = _loadedData[row];
+            QJsonObject traits;
+            const auto addTraits = [&](const QString& name, const std::vector<int>& columns) {
+                if (columns.empty())
+                    return;
+                QJsonObject properties;
+                for (int col : columns)
+                    properties.insert(headers.at(col), values.at(col));
+                traits.insert(name, properties);
+            };
+            addTraits("String", strings);
+            addTraits("Color", colors);
+            addTraits("Numeric", numbers);
+            metadata.insert(values.at(key), traits);
+        }
+        Dataset<XSCTreeMeta> dataset = mv::data().createDataset("XSCTreeMeta", dataSetName);
+        events().notifyDatasetAdded(dataset);
+        dataset->setTreeMetaData(metadata);
+        events().notifyDatasetDataChanged(dataset);
+    }
+}
 
 XSCLoaderPluginFactory::XSCLoaderPluginFactory()
 {
